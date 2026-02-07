@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Belgische kranten - Anderslezen</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 1.5rem;
+            line-height: 1.5;
+            color: #1a1a1a;
+            background: #fafafa;
+        }
+
+        h1 {
+            font-size: 1.6rem;
+            margin-bottom: 0.25rem;
+        }
+
+        h2 {
+            font-size: 1.1rem;
+            font-weight: normal;
+            color: #555;
+            margin-top: 0;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.3rem;
+        }
+
+        select {
+            width: 100%;
+            padding: 0.6rem;
+            font-size: 1rem;
+            border: 2px solid #888;
+            border-radius: 6px;
+            background: #fff;
+            appearance: menulist;
+        }
+
+        .datum-rij {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .datum-rij .datum-veld {
+            flex: 1;
+        }
+
+        .datum-rij .datum-veld.jaar {
+            flex: 1.3;
+        }
+
+        .datum-rij label {
+            font-size: 0.9rem;
+        }
+
+        select:focus,
+        button:focus {
+            outline: 3px solid #0056b3;
+            outline-offset: 2px;
+        }
+
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #fff;
+            background-color: #0056b3;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 0.5rem;
+        }
+
+        button:hover {
+            background-color: #003d80;
+        }
+
+        button:active {
+            background-color: #002a59;
+        }
+
+        #melding {
+            margin-top: 1rem;
+            padding: 0.75rem;
+            border-radius: 6px;
+            font-weight: 600;
+        }
+
+        #melding:empty {
+            display: none;
+        }
+
+        #melding.fout {
+            background: #fdd;
+            color: #900;
+            border: 1px solid #c00;
+        }
+
+        #melding.info {
+            background: #def;
+            color: #036;
+            border: 1px solid #09c;
+        }
+    </style>
+</head>
+<body>
+    <h1>Belgische kranten</h1>
+    <h2>Selecteer datum en krant</h2>
+
+    <fieldset style="border:none; margin:0; padding:0;">
+        <legend style="font-weight:600; margin-bottom:0.3rem;">Datum:</legend>
+        <div class="datum-rij">
+            <div class="datum-veld">
+                <label for="selDag">Dag</label>
+                <select id="selDag"></select>
+            </div>
+            <div class="datum-veld">
+                <label for="selMaand">Maand</label>
+                <select id="selMaand"></select>
+            </div>
+            <div class="datum-veld jaar">
+                <label for="selJaar">Jaar</label>
+                <select id="selJaar"></select>
+            </div>
+        </div>
+    </fieldset>
+
+    <div class="form-group" style="margin-top: 1rem;">
+        <label for="lstKranten">Krant:</label>
+        <select id="lstKranten"></select>
+    </div>
+
+    <button type="button" id="btnOpenKrant">Open krant</button>
+
+    <div id="melding" role="alert" aria-live="assertive"></div>
+
+    <script>
+        var kranten = {
+            "de_morgen": "De Morgen",
+            "de_tijd": "De Tijd",
+            "het_nieuwsblad": "Het Nieuwsblad",
+            "de_standaard": "De Standaard",
+            "het_laatste_nieuws": "Het Laatste Nieuws",
+            "het_belang_van_limburg": "Het Belang Van Limburg",
+            "gazet_van_antwerpen": "Gazet Van Antwerpen"
+        };
+
+        var maandNamen = [
+            "januari", "februari", "maart", "april", "mei", "juni",
+            "juli", "augustus", "september", "oktober", "november", "december"
+        ];
+
+        function pad(n) {
+            return n < 10 ? "0" + n : "" + n;
+        }
+
+        function getEffectiveDate() {
+            var nu = new Date();
+            if (nu.getHours() < 5) {
+                nu.setDate(nu.getDate() - 1);
+            }
+            return nu;
+        }
+
+        function dagenInMaand(maand, jaar) {
+            return new Date(jaar, maand, 0).getDate();
+        }
+
+        function vulDagen() {
+            var selDag = document.getElementById("selDag");
+            var huidigeDag = parseInt(selDag.value) || null;
+            var maand = parseInt(document.getElementById("selMaand").value);
+            var jaar = parseInt(document.getElementById("selJaar").value);
+            var maxDag = dagenInMaand(maand, jaar);
+
+            selDag.innerHTML = "";
+            for (var d = 1; d <= maxDag; d++) {
+                var opt = document.createElement("option");
+                opt.value = d;
+                opt.textContent = d;
+                selDag.appendChild(opt);
+            }
+
+            if (huidigeDag && huidigeDag <= maxDag) {
+                selDag.value = huidigeDag;
+            } else {
+                selDag.value = Math.min(huidigeDag || maxDag, maxDag);
+            }
+        }
+
+        function vulMaanden() {
+            var sel = document.getElementById("selMaand");
+            for (var m = 0; m < 12; m++) {
+                var opt = document.createElement("option");
+                opt.value = m + 1;
+                opt.textContent = maandNamen[m];
+                sel.appendChild(opt);
+            }
+        }
+
+        function vulJaren() {
+            var sel = document.getElementById("selJaar");
+            var huidigJaar = new Date().getFullYear();
+            for (var j = huidigJaar; j >= huidigJaar - 2; j--) {
+                var opt = document.createElement("option");
+                opt.value = j;
+                opt.textContent = j;
+                sel.appendChild(opt);
+            }
+        }
+
+        function vulKrantenLijst() {
+            var sel = document.getElementById("lstKranten");
+            for (var key in kranten) {
+                if (kranten.hasOwnProperty(key)) {
+                    var opt = document.createElement("option");
+                    opt.value = key;
+                    opt.textContent = kranten[key];
+                    sel.appendChild(opt);
+                }
+            }
+        }
+
+        function toonMelding(tekst, type) {
+            var el = document.getElementById("melding");
+            el.textContent = tekst;
+            el.className = type;
+        }
+
+        function wisMelding() {
+            var el = document.getElementById("melding");
+            el.textContent = "";
+            el.className = "";
+        }
+
+        function openKrant() {
+            wisMelding();
+
+            var dag = parseInt(document.getElementById("selDag").value);
+            var maand = parseInt(document.getElementById("selMaand").value);
+            var jaar = parseInt(document.getElementById("selJaar").value);
+
+            var nu = new Date();
+            var vandaag = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate());
+            var gekozen = new Date(jaar, maand - 1, dag);
+
+            if (gekozen.getTime() > vandaag.getTime()) {
+                toonMelding("Deze datum ligt in de toekomst.", "fout");
+                return;
+            }
+
+            if (gekozen.getTime() === vandaag.getTime() && nu.getHours() < 5) {
+                if (!confirm("De krant van vandaag is waarschijnlijk nog niet beschikbaar. Toch doorgaan?")) {
+                    return;
+                }
+            }
+
+            var krant = document.getElementById("lstKranten").value;
+            var dd = pad(dag);
+            var mm = pad(maand);
+
+            var link = "https://www.anderslezen.be/DaisyOnline/publicaties/Anderslezen/dailypapers/"
+                + krant + "_AudioKrant_"
+                + dd + "-" + mm + "-" + jaar + "/"
+                + dd + mm + jaar
+                + "/Daisy202/" + krant + ".html";
+
+            var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+            if (isMobile) {
+                window.location.href = link;
+            } else {
+                window.open(link, "_blank");
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            var effectief = getEffectiveDate();
+
+            vulMaanden();
+            vulJaren();
+            vulKrantenLijst();
+
+            document.getElementById("selMaand").value = effectief.getMonth() + 1;
+            document.getElementById("selJaar").value = effectief.getFullYear();
+            vulDagen();
+            document.getElementById("selDag").value = effectief.getDate();
+
+            document.getElementById("selMaand").addEventListener("change", vulDagen);
+            document.getElementById("selJaar").addEventListener("change", vulDagen);
+
+            document.getElementById("btnOpenKrant").addEventListener("click", openKrant);
+        });
+    </script>
+</body>
+</html>
