@@ -1,0 +1,2 @@
+# kranten
+het krantenscript vereeuwigd
